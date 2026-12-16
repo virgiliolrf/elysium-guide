@@ -1,33 +1,36 @@
-# Inspect and stop a run
+# Track a training run
 
-In **Training Runs**, select the run ID and check the status, device and last completed step. Use Live mode for your own data.
-
-- **Loss** measures the training objective. Compare it across runs only when the data, reduction and masking match.
-- **Learning rate** and **gradient norm** help explain sudden changes in loss. Check the step number and whether clipping ran.
-- **Throughput** depends on which tokens or samples were counted. Compare the same units and time window. Padded positions can inflate a token rate.
-- **MFU** compares model work per second with device peak throughput. The MCP returns a fraction. The dashboard shows a percent. Missing peak or workload data can leave MFU blank.
-- **Memory** can mean current allocation, reserved memory or a peak. Read the label and device before changing the batch size.
-
-A dash means a value is unavailable. A selected exactness mode alone does not prove that a run matched a reference.
-
-## Stop safely
-
-For a CLI job, use the ID from `elysium jobs`.
+This page requires the [workspace client](connect.md#link-your-workspace). Use the node ID that matches the device on this computer.
 
 ```bash
-elysium stop "$JOB"
-elysium jobs
+elysium nodes
+python examples/train.py --report desk
+elysium runs
 ```
 
-For a dashboard run, call `stop_run` with the `run_id` and `confirm=false`. Check the preview before repeating with `confirm=true`. Wait for a terminal state. A stopped run may have no checkpoint if the script saves only at the end.
+Open **Training Runs** and choose the printed run ID. For a GPU run, use `python examples/train.py --device cuda --report workstation`.
 
-## End billing
+## Read the charts
 
-The CPU tutorial rents nothing. If you rented machines through Elysium, check the rental ID against your receipt before releasing it. A rental can serve several jobs.
+Open **Metrics**. Select **Step** and set smoothing to zero to compare raw points. Use **Export CSV** to save the visible series.
+
+- Loss measures prediction error on the training batch.
+- The gradient norm measures the gradients before the update.
+- The learning rate comes from the optimizer.
+- The byte predictor counts 64 target tokens per update. Its timer excludes reporting and checkpoint writes.
+
+A dash means the program has no reading. These examples do not report a GPU utilization percentage, MFU, a hardware price, or a validation score.
+
+## Stop and resume
+
+For a longer run, set `--steps 1000`. Select **Stop training** while it runs. The byte predictor checks before each update. Wait for the terminal to print the saved filename.
+
+If the last saved step was 180, resume with this command.
 
 ```bash
-read -r -p 'Rental ID: ' RENTAL
-elysium gpus release "$RENTAL"
+python examples/train.py --resume checkpoints/checkpoint-180.pt --steps 1000 --report desk
 ```
 
-Check the release receipt and the provider's inventory for remaining instances and disks. For machines you rented directly, use the provider's controls. Stopping training, closing the dashboard and removing a node from a workspace can all leave billing active. Keep the final bill separate from any estimate.
+Use the actual checkpoint file. Resume creates a new report. The checkpoint stays on the training machine. Back it up before deleting a machine. Only load files you trust.
+
+Stopping a run leaves the machine running. If you rented the machine, release it and its disks with your provider. Check the provider inventory and final bill.

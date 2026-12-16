@@ -1,54 +1,70 @@
-# Connect a machine to your workspace
+# Set up your machine
 
-The [CPU exercise](../README.md) works offline after installation. For the hosted dashboard, get the approved API and console addresses from your workspace administrator. Run this in your activated environment.
+Run these commands in the guide directory. Choose a separate environment for each PyTorch build.
 
-```bash
-read -r -p 'API URL: ' API
-read -r -p 'Console URL: ' CONSOLE
-elysium connect --api-url "$API" --console-url "$CONSOLE"
-```
+## Use an NVIDIA GPU
 
-Check the address, sign in and approve the connection in your browser. Leave this terminal open. In a second terminal, activate the same environment and run `elysium whoami`. Check the account and workspace against the dashboard before adding a machine. For later visits, run `elysium connect` with the saved account.
-
-If the dashboard cannot reach the Bridge, run the command on the computer that opens the dashboard. Check that you approved the right workspace. If the browser stays closed in WSL, follow the link in the terminal. Keep the Bridge on loopback. Never paste a token or private key into chat.
-
-## Check an NVIDIA GPU
-
-Use a separate Python environment with the CUDA build of PyTorch approved for your driver and the Elysium wheel from the [installation step](../README.md#1-get-the-client). Run these checks where training will run.
+Use Linux or WSL 2 with an NVIDIA driver that supports CUDA 13.0. Confirm that `nvidia-smi` shows your GPU.
 
 ```bash
-nvidia-smi
-python -c 'import torch; print(torch.cuda.get_device_name(0))'
+uv venv --python 3.12 .gpu
+source .gpu/bin/activate
+uv pip install --index-url https://download.pytorch.org/whl/cu130 torch==2.14.1
+uv pip install numpy==2.5.5
+uv pip check
+python -c "import torch; print(torch.cuda.get_device_name(0))"
+python examples/train.py --device cuda
 ```
 
-Both commands should show the expected GPU. If only the first works, check which Python environment is active. On WSL, run both checks inside Ubuntu.
+If Python reports no CUDA device, check the driver and the active environment. The CPU build cannot run this command.
 
-## Register through MCP
+## Link your workspace
 
-[Start the MCP server](mcp.md) and call `list_nodes` first. A local CLI fleet and a dashboard workspace have separate inventories.
+Run these commands from the guide directory with your Python environment active. The guide includes the client in `packages/`. The installer checks its SHA-256 hash and installs the dependencies.
 
-For a local workspace, call `connect_node` with these arguments. Use `"cpu"` instead of `"cuda"` for a local CPU.
-
-```json
-{"name":"desk","transport":"local","local_device":"cuda"}
+```bash
+uv pip install --upgrade -r requirements-client.txt
+uv pip check
+elysium --help
+elysium connect
+elysium whoami
 ```
 
-For SSH, use a machine you control with a supported accelerator, a working Python environment and a verified SSH host key. Give the client the **paths** to your identity and known-hosts files. Replace every example value below. Use absolute Linux paths when the client runs in WSL.
+If the hash check fails, stop. Get the package and `requirements-client.txt` from the same revision of the guide.
 
-```json
-{
-  "name": "trainer",
-  "transport": "ssh",
-  "host": "gpu.example.org",
-  "ssh_user": "trainer",
-  "ssh_port": 22,
-  "identity_file": "/home/me/.ssh/id_ed25519",
-  "known_hosts": "/home/me/.ssh/known_hosts",
-  "python_path": "/opt/train/bin/python",
-  "site": "lab"
-}
+Sign in with a verified account. If you need an account, choose **Create account** and enter the code from your email. If the code expires, choose **Verify email**, then **Resend code**. You can run the examples without `--report` while you wait.
+
+Approve only the device code shown by your terminal. Check the workspace name in both the browser and `whoami`. If access expires or you reset your password, run `elysium connect` again.
+
+On native Windows, use PowerShell for the client. Use WSL for the training instructions. Link each environment separately.
+
+```powershell
+uv venv --python 3.13 .win
+uv pip install --python .win\Scripts\python.exe -r requirements-client.txt
+.win\Scripts\elysium.exe connect
+.win\Scripts\elysium.exe whoami
 ```
 
-If prompted, verify the host fingerprint with the machine owner over a separate channel before approving it. Stop if the key changed unexpectedly. A CPU-only SSH host can return `DISCOVERY-NO-DEVICE`. Use local CPU mode for that exercise.
+## Register your computer
 
-Wait for `list_nodes` to show a validated machine in the training role. Check the device and available memory in **Compute**. If a browser tab did not open, use the returned `dashboard_url`.
+Choose a label you can share with your workspace. Preview the registration, then confirm it.
+
+```bash
+elysium register desk
+elysium register desk --confirm
+elysium nodes
+```
+
+For the first NVIDIA GPU, use `elysium register workstation --device cuda:0 --confirm`. Check the model and status in **Compute**.
+
+## Register an SSH machine
+
+Use an existing OpenSSH alias with key authentication. Verify the host fingerprint with the machine owner before accepting a new key.
+
+```bash
+ssh lab-worker uname -m
+elysium register lab --ssh-alias lab-worker
+elysium register lab --ssh-alias lab-worker --confirm
+```
+
+Replace `lab-worker` with your alias. Keep private keys on your computer. A registration adds an inventory entry. To run a program on the remote host, sign in to that host and follow the training instructions there.

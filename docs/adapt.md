@@ -1,25 +1,24 @@
-# Continue training or adapt the model
+# Train and adapt a Llama model
 
-Start in `first-run` with `base.pt` from the [first run](../README.md#4-save-your-checkpoint). Both commands below read that file and write a new job's checkpoint.
-
-## Resume pretraining
+Activate the [CUDA environment](connect.md). The example creates a small model with random weights and uses text in the script. It downloads no pretrained weights.
 
 ```bash
-elysium run --loop driven --plan train.py -- --resume base.pt --steps 12
-elysium run --loop driven --wait --yes --no-browser train.py -- --resume base.pt --steps 12
+uv pip install transformers==5.19.0 peft==0.22.0 bitsandbytes==0.51.0
+uv pip check
+python examples/transformer.py pretrain --device cuda
 ```
 
-The script restores AdamW and starts at step 9. It runs four more updates because `--steps` sets the final step. The job counter can start at 1 again. Retrieve `checkpoint-12.pt` with `elysium get` and a fresh output folder.
-
-## Train a LoRA adapter
+Check for ten loss values and the files in `models/pretrain`. Each command below starts from that same checkpoint.
 
 ```bash
-elysium run --loop driven --plan train.py -- --base base.pt
-elysium run --loop driven --wait --yes --no-browser train.py -- --base base.pt
+python examples/transformer.py finetune --device cuda
+python examples/transformer.py lora --device cuda
+python examples/transformer.py qlora --device cuda
+python examples/transformer.py dpo --device cuda
 ```
 
-The script freezes the pretrained model, adds a rank-4 adapter to its output layer and learns a new pattern for eight steps. Only 1,152 parameters can change. The checkpoint includes the frozen weights and adapter.
+Full fine-tuning updates all 361,088 parameters. LoRA trains 7,168 parameters. QLoRA keeps the base weights in NF4 and trains the adapter. This example requires CUDA with BF16 support for QLoRA.
 
-Use the new job ID and a fresh destination to [download the checkpoint](../README.md#4-save-your-checkpoint). Give the downloaded file a different name so you keep your original `base.pt`. To continue training the adapter, pass its checkpoint to `--resume` with a larger final step.
+Direct preference optimization uses a frozen reference. The preferred continuation follows the original pattern. The rejected continuation reverses the bytes after the first byte. Use these pairs to check the training loop. They cannot measure real model quality.
 
-The separator `--` sends the following options to the Python script.
+Find each result under `models` in the directory named after its command. Keep the base model with your adapters.

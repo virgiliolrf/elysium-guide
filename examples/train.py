@@ -1,6 +1,9 @@
 """Train a byte predictor on a repeating pattern, then adapt it to a new pattern."""
 import argparse
+import json
 import os
+import time
+from contextlib import nullcontext
 from pathlib import Path
 
 import torch
@@ -40,6 +43,7 @@ def main():
     parser.add_argument("--steps", type=int, default=8)
     parser.add_argument("--base", type=Path, help="Start LoRA from a pretraining checkpoint")
     parser.add_argument("--resume", type=Path, help="Continue a saved run")
+    parser.add_argument("--report", metavar="NODE_ID", help="Send training metrics to this node's workspace")
     args = parser.parse_args()
     if args.base and args.resume:
         parser.error("Use --base or --resume, one at a time.")
@@ -65,27 +69,47 @@ def main():
     if args.steps <= start:
         parser.error("--steps must exceed the saved step.")
     print("Trainable parameters", sum(p.numel() for p in model.parameters() if p.requires_grad))
-    if not os.getenv("NATIVE_TORCH"):
-        import elysium
-        model, optimizer = elysium.wrap(model, optimizer)
+    reporting = nullcontext()
+    if args.report:
+        from elysium_client import TrainingRun
 
+        reporting = TrainingRun(args.report, "lora" if adapt else "pretrain", args.steps, script="train.py")
     pattern = b"acebdf" if adapt else b"abcdef"
     tokens = torch.tensor(list(pattern), dtype=torch.long, device=args.device)
     positions = torch.arange(65, device=args.device)
-    for i in range(start, args.steps):
-        optimizer.zero_grad(set_to_none=True)
-        batch = tokens[(positions + i) % len(pattern)]
-        loss = model(batch[:-1].view(4, 16), batch[1:].view(4, 16))
-        loss.backward()
-        optimizer.step()
-        print("step", i + 1, "loss", loss.item(), flush=True)
-
     folder = Path(os.getenv("ELYSIUM_CHECKPOINT_DIR", "checkpoints"))
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"checkpoint-{args.steps}.pt"
-    torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
-                "step": args.steps, "lora": adapt}, path)
-    print("Saved", path.name)
+    step = start
+    with reporting as run:
+        if run:
+            print("Run", run.id, flush=True)
+        for i in range(start, args.steps):
+            if run and run.stopped():
+                break
+            if args.device == "cuda":
+                torch.cuda.synchronize()
+            before = time.perf_counter()
+            optimizer.zero_grad(set_to_none=True)
+            batch = tokens[(positions + i) % len(pattern)]
+            loss = model(batch[:-1].view(4, 16), batch[1:].view(4, 16))
+            loss.backward()
+            norms = [p.grad.norm() for p in model.parameters() if p.grad is not None]
+            norm = torch.stack(norms).norm()
+            optimizer.step()
+            if args.device == "cuda":
+                torch.cuda.synchronize()
+            duration = time.perf_counter() - before
+            step = i + 1
+            values = dict(loss=loss.item(), lr=optimizer.param_groups[0]["lr"],
+                          grad_norm=norm.item(), tokens_per_s=64 / duration)
+            print(json.dumps({"step": step, **values}), flush=True)
+            if run:
+                run.log(step, optimizer_steps=step, **values)
+        if step > start:
+            path = folder / f"checkpoint-{step}.pt"
+            torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
+                        "step": step, "lora": adapt}, path)
+            print("Saved", path.name)
 
 
 if __name__ == "__main__":

@@ -1,68 +1,57 @@
-# Train your first model with Elysium
+# Train your first model
 
-Train a small PyTorch model on your CPU, save its weights, then adapt it with LoRA. The model learns which byte comes next in a repeating pattern. The script creates its own training data. You can run it without a cloud account or a GPU.
+Train a byte predictor on your CPU. You will save a checkpoint, resume training, and adapt the model to a new pattern.
 
-## 1. Get the client
+The examples run in PyTorch without an account. To track runs in your workspace, [install the client](docs/connect.md#link-your-workspace) included in this guide.
 
-Ask your workspace administrator for the approved **elysium-core 0.1.0** wheel and its checksum. You need that file to continue. The guide contains only examples. The client is distributed separately.
+The client registers machines and reports training metrics. You launch the examples in your terminal. The distributed training engine is separate.
 
-Use Bash on Linux with Git, Python 3.12 and `uv`. On Windows, open Ubuntu 24.04 in WSL 2. Keep the project under your Linux home directory and run all commands in the same Linux environment.
+## Set up Python
 
-Start in a new directory containing `elysium_core-0.1.0-py3-none-any.whl`. Compare the first command's output with the checksum you received before you install anything.
+Use Linux or Ubuntu 24.04 in WSL 2. You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). On Windows, run the commands in Ubuntu.
 
 ```bash
-sha256sum elysium_core-0.1.0-py3-none-any.whl
 git clone https://github.com/virgiliolrf/elysium-guide.git
-uv venv --python 3.12 --seed .guide
-source .guide/bin/activate
-python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
-python -m pip install './elysium_core-0.1.0-py3-none-any.whl[mcp]'
-python -m pip check
-elysium --help
+cd elysium-guide
+uv venv --python 3.12
+source .venv/bin/activate
+uv pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+uv pip install numpy==2.5.5
+uv pip check
+python -c "import torch; print(torch.__version__)"
 ```
 
-You should see `No broken requirements found` and the Elysium command list. This environment uses CPU-only PyTorch. See [Connect a GPU](docs/connect.md) for CUDA.
+Check that the packages are compatible and the version starts with `2.14.1`. For NVIDIA GPUs, use the [CUDA setup](docs/connect.md) instead.
 
-## 2. Pick a machine
-
-Keep the environment, client wheel and private files outside the training folder. Elysium may copy the project to a worker.
+## Train for eight steps
 
 ```bash
-mkdir first-run
-cp elysium-guide/examples/train.py first-run/
-cd first-run
-elysium gpus add laptop --site desk --fleet tutorial --local --device cpu
-elysium run --loop driven --plan train.py
+python examples/train.py
 ```
 
-Check that the plan lists `laptop`, `cpu` and one stage. Planning leaves the weights unchanged. If the project is too large, check that `first-run` contains only your training files.
+The program predicts the next byte in `abcdef`. It prints one row per update. On CPU, loss starts near 5.64 and ends near 2.53. The last line reads `Saved checkpoint-8.pt`.
 
-## 3. Train
+## Resume training
 
 ```bash
-elysium run --loop driven --wait --yes --no-browser train.py
-elysium jobs
+python examples/train.py --resume checkpoints/checkpoint-8.pt --steps 16
 ```
 
-Look for eight steps and a job ID followed by `succeeded`. Loss should fall as the model learns the pattern. This exercise checks that you can train and recover a model. It says little about performance on unseen data.
+The first row shows step 9. The program saves the model and AdamW state in `checkpoints/checkpoint-16.pt`. The step count is the target, including earlier steps.
 
-## 4. Save your checkpoint
-
-Paste the successful job ID when prompted.
+## Train a LoRA adapter
 
 ```bash
-read -r -p 'Job ID: ' JOB
-elysium get "$JOB" --out ../saved
-cp ../saved/files/elysium_checkpoints/checkpoint-8.pt base.pt
-test -s base.pt && echo 'Checkpoint ready'
+ELYSIUM_CHECKPOINT_DIR=adapter python examples/train.py --base checkpoints/checkpoint-8.pt
 ```
 
-Keep `../saved` as a backup. The checkpoint includes the model, optimizer and step number. Only load checkpoints you trust.
+The program freezes the base model and trains 1,152 parameters on `acebdf`. Look for `adapter/checkpoint-8.pt`. Keep separate directories for different runs to avoid overwriting files.
 
 ## Next steps
 
-- [Resume the run or train a LoRA adapter](docs/adapt.md)
-- [Sign in and connect a local or SSH machine](docs/connect.md)
-- [Train from an MCP client](docs/mcp.md)
-- [Check a NeMo-RL recipe](docs/rl.md)
-- [Read metrics, stop a job and release rented machines](docs/runs.md)
+- [Train a Transformer with Hugging Face](docs/adapt.md)
+- [Use NeMo AutoModel or check a GRPO recipe](docs/rl.md)
+- [Run two processes or use two hosts](docs/distributed.md)
+- [Link your workspace and register a machine](docs/connect.md)
+- [Report metrics, stop a run, and resume](docs/runs.md)
+- [Connect an MCP client](docs/mcp.md)

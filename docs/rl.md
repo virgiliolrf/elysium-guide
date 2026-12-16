@@ -1,34 +1,50 @@
-# Check a NeMo-RL training recipe
+# Train with NeMo
 
-Start with a [connected NeMo MCP server](mcp.md) and a trusted NeMo-RL installation. This example uses [NeMo-RL 0.8.0 at revision 47395b2](https://github.com/NVIDIA-NeMo/RL/tree/47395b253473f38b5caaf1a9841928a90ba7a275). The Elysium MCP package provides the client. Your training environment also needs the matching NeMo-RL dependencies, Ray, vLLM, CUDA and access to the model and dataset.
+## Pretrain a GPT-2 model
 
-Use the [upstream math recipe](https://github.com/NVIDIA-NeMo/RL/blob/47395b253473f38b5caaf1a9841928a90ba7a275/examples/configs/grpo_math_1B.yaml). It uses Qwen2.5-1.5B and OpenMathInstruct-2. Check their terms and storage requirements before running. The preview reads the recipe without downloading weights or training.
+Use a separate Linux environment with CUDA 13.0. Run these commands in the guide directory.
 
-## Preview one GRPO update
-
-Set `ELYSIUM_NEMO_ROOT` in the NeMo server's environment to the absolute path of the NeMo-RL checkout. Restart that server. Call `nemo_recipes` with `{"contains":"grpo_math_1B"}` and confirm the recipe is listed.
-
-Call `nemo_plan` with the arguments below. Replace `trainer` with a validated node ID from `list_nodes`.
-
-```json
-{
-  "component": "RL",
-  "recipe": "examples/configs/grpo_math_1B.yaml",
-  "node_ids": ["trainer"],
-  "overrides": {
-    "cluster.num_nodes": 1,
-    "cluster.gpus_per_node": 1,
-    "grpo.max_num_steps": 1
-  }
-}
+```bash
+uv venv --python 3.12 .nemo
+source .nemo/bin/activate
+uv pip install --index-url https://download.pytorch.org/whl/cu130 torch==2.14.1
+uv pip install nemo-automodel==0.7.0
+uv pip check
+python examples/nemo_pretrain.py
 ```
 
-Check the model, data, step limit and placement. This example requests one policy GPU. The plan also needs a separate GPU to generate samples with vLLM. With just one available GPU, expect `can_launch=false`. Use a validated host with separate training and generation devices, check the device roles and repeat the plan. Adding a CPU worker will not satisfy that requirement.
+NeMo AutoModel builds a small GPT-2 model. The PyTorch loop trains it on text in the script. Look for ten updates and `nemo-gpt2.pt`.
 
-## Decide whether to launch
+To send measurements to your workspace, [install the client](connect.md#link-your-workspace) in this environment. Add `--report workstation` to the last command. Use your own node ID.
 
-Call `nemo_launch` with the same arguments and `"confirm": false`. Resolve any refusal before proceeding. Check available memory, the number of prompts and samples, the time limit and any charges. One optimizer update can still require hundreds of generated samples.
+## Prepare a NeMo RL run with vLLM
 
-Only when the plan is ready and you approve the cost, repeat `nemo_launch` with `"confirm": true`. Keep the returned run ID. Check the logs for sample generation, a policy update and weight synchronization. Query `get_run_metrics` separately for `rl_reward` and `rl_kl`. Check which policies the KL metric compares before interpreting it. A successful preview alone tells you nothing about training quality.
+Use a dedicated Linux training machine. Check the [NeMo RL installation requirements](https://github.com/NVIDIA-NeMo/RL/blob/47395b253473f38b5caaf1a9841928a90ba7a275/docs/about/installation.md) first. Keep Ray on an isolated private network.
 
-[Stop the run and release any rented resources](runs.md) when finished.
+Open a fresh shell outside the guide directory. NeMo RL needs a different Python version and its Git submodules.
+
+```bash
+git clone --no-checkout https://github.com/NVIDIA-NeMo/RL.git nemo-rl
+cd nemo-rl
+git checkout --detach 47395b253473f38b5caaf1a9841928a90ba7a275
+git submodule update --init --recursive
+uvx --from uv==0.13.6 uv sync --locked --dry-run --python 3.13 --extra vllm
+```
+
+Stop if dependency resolution fails. The check does not train a model.
+
+### Size the generation group
+
+One model can use several GPUs for generation. Multiply the vLLM tensor parallel size by the pipeline parallel size to get the GPUs per replica. For example, TP 2 and PP 2 use four GPUs for one replica. Enable `policy.generation.vllm_cfg.async_engine=true` when PP exceeds one.
+
+If training and generation run on separate devices, count the training GPUs separately. Check that the model, the KV cache, and the runtime fit on the selected devices. A single GPU can run a later benchmark only if the model fits.
+
+### Run the small example
+
+The [GRPO smoke recipe](https://github.com/NVIDIA-NeMo/RL/blob/47395b253473f38b5caaf1a9841928a90ba7a275/examples/configs/grpo_smoke.yaml) uses Qwen3-0.6B and GSM8K. Review the model and dataset terms. The following command downloads dependencies and data and starts training on your own GPU.
+
+```bash
+uvx --from uv==0.13.6 uv run --locked --python 3.13 --extra vllm examples/run_grpo.py --config examples/configs/grpo_smoke.yaml
+```
+
+Check the training log for generated samples, rewards, and policy updates. The recipe stops after ten steps and disables checkpoints. It runs through the NVIDIA launcher and creates no Elysium report.
