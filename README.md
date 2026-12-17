@@ -2,9 +2,9 @@
 
 Train a byte predictor on your CPU. You will save a checkpoint, resume training, and adapt the model to a new pattern.
 
-The examples run in PyTorch without an account. To track runs in your workspace, [install the client](docs/connect.md#link-your-workspace) included in this guide.
+The examples run in PyTorch without an account. To pair your computer with **Compute** and track runs, [install the client](docs/connect.md#link-your-workspace) included in this guide.
 
-This guide includes **Elysium Client 0.2.0rc8**, a release candidate. Both [MCP servers](docs/mcp.md) accept PyTorch scripts. For NeMo recipes, use `elysium-nemo-mcp`. [Training over SSH](docs/ssh-training.md) requires a workspace with a compatible runtime.
+This guide includes **Elysium Client 0.2.0rc9**, a release candidate. Both [MCP servers](docs/mcp.md) accept PyTorch scripts. For NeMo recipes, use `elysium-nemo-mcp`. [Training over SSH](docs/ssh-training.md) requires a workspace with a compatible runtime.
 
 ## Set up Python
 

@@ -1,1 +1,1 @@
-./packages/elysium_client-0.2.0rc8-py3-none-any.whl --hash=sha256:b98de9a73061a74f7c98d3a6b9d3f6b3daebe93d246991848939b4f57d076244
+./packages/elysium_client-0.2.0rc9-py3-none-any.whl --hash=sha256:456e87aaee54239b627129cededc1325c03940b4484f1b17d52aed59be5177a9

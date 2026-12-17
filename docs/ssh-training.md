@@ -1,6 +1,6 @@
 # Train over SSH
 
-This page covers Elysium Client 0.2.0rc8. Your workspace must offer the matching SSH runtime. Use dedicated Linux accounts on a trusted private network. Only run programs and checkpoints you trust. The examples train a small byte predictor or NeMo AutoModel GPT-2.
+This page covers Elysium Client 0.2.0rc9. Your workspace must offer the matching SSH runtime. Use dedicated Linux accounts on a trusted private network. Only run programs and checkpoints you trust. The examples train a small byte predictor or NeMo AutoModel GPT-2.
 
 ## Prepare each worker
 
@@ -43,6 +43,8 @@ Check `list_nodes`. Use the returned IDs below. Both devices must be available f
 
 ## Preview automatic placement
 
+If your workspace reports a missing controller or runtime, stop here. Check with your workspace administrator before retrying. You can still [train locally](../README.md#train-for-eight-steps).
+
 Use the private IPv4 addresses of your workers in rank order. Allow one port per worker starting at the base port. On one computer use 127.0.0.1 and leave eight consecutive ports per stage available. Do not expose the ports to the internet.
 
 For PyTorch, call `preview_plan` with your [training script](../examples/ssh_engine.py). The alias `plan_run` works too.
@@ -57,7 +59,7 @@ For NeMo call `nemo_plan` with a recipe and its runner. This example explicitly 
 {"recipe":"examples/ssh_gpt2_zero_dropout.json","runner":"examples/ssh_engine.py","node_ids":["first","second"],"steps":8,"master_addr":"10.0.0.5","master_port":29546,"worker_addresses":["10.0.0.5","10.0.0.6"]}
 ```
 
-The final rank runs your script. The preview lists devices. The split appears under **Plan** after the first model call. The probe shows link capacity before training. **Pipeline** shows recorded operations. Use `get_run_optimization` to check the actual groups and transport.
+The final rank runs your script. The worker supplies `elysium.wrap` after you confirm the plan. The client on your computer does not install that module. The preview lists devices. The split appears under **Plan** after the first model call. The probe shows link capacity before training. **Pipeline** shows recorded operations. Use `get_run_optimization` to check the actual groups and transport.
 
 ### Choose the stage layout
 

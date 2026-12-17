@@ -30,7 +30,7 @@ elysium connect
 elysium whoami
 ```
 
-To check the installed version, run `python -c "from importlib.metadata import version; print(version('elysium-client'))"`. This guide uses `0.2.0rc8`. Restart your MCP client after upgrading.
+To check the installed version, run `python -c "from importlib.metadata import version; print(version('elysium-client'))"`. This guide uses `0.2.0rc9`. Restart your MCP client after upgrading.
 
 If the hash check fails, stop. Get the package and `requirements-client.txt` from the same revision of the guide.
 
@@ -49,7 +49,11 @@ uv pip install --python .win\Scripts\python.exe -r requirements-client.txt
 
 ## Register your computer
 
-Choose a label you can share with your workspace. Preview the registration, then confirm it.
+Run `elysium connect` on the computer you want to register. In a desktop session, the client opens **Compute** even if you're already signed in. Check the workspace, choose the device, then confirm the registration once.
+
+If the browser shows a different workspace, sign in to the account shown by `elysium whoami`. Run `elysium connect` again if pairing expires. Never paste a token or a pairing link into chat.
+
+If you're using a terminal without a browser, or the console doesn't support pairing yet, preview and confirm in the terminal instead.
 
 ```bash
 elysium register desk
