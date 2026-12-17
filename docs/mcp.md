@@ -38,7 +38,7 @@ For [SSH training](ssh-training.md), preview your script or recipe before confir
 
 ## Train a workspace program
 
-Use client 0.2.0rc8 and a workspace with managed training enabled.
+Use the [current client](connect.md#link-your-workspace) and a workspace with managed training enabled.
 Call `controller_programs` in the server you plan to use. Choose a listed name.
 If the tool is unavailable, check the workspace and client version.
 
