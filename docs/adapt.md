@@ -22,3 +22,5 @@ Full fine-tuning updates all 361,088 parameters. LoRA trains 7,168 parameters. Q
 Direct preference optimization uses a frozen reference. The preferred continuation follows the original pattern. The rejected continuation reverses the bytes after the first byte. Use these pairs to check the training loop. They cannot measure real model quality.
 
 Find each result under `models` in the directory named after its command. Keep the base model with your adapters.
+
+[Compare the base model and LoRA on your GPU](offline.md).

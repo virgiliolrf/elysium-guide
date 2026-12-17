@@ -30,6 +30,8 @@ elysium connect
 elysium whoami
 ```
 
+To check the installed version, run `python -c "from importlib.metadata import version; print(version('elysium-client'))"`. This guide uses `0.2.0rc8`. Restart your MCP client after upgrading.
+
 If the hash check fails, stop. Get the package and `requirements-client.txt` from the same revision of the guide.
 
 Sign in with a verified account. If you need an account, choose **Create account** and enter the code from your email. If the code expires, choose **Verify email**, then **Resend code**. You can run the examples without `--report` while you wait.
@@ -67,4 +69,4 @@ elysium register lab --ssh-alias lab-worker
 elysium register lab --ssh-alias lab-worker --confirm
 ```
 
-Replace `lab-worker` with your alias. Keep private keys on your computer. A registration adds an inventory entry. To run a program on the remote host, sign in to that host and follow the training instructions there.
+Replace `lab-worker` with your alias. Keep private keys on your computer. For a distributed run, [prepare both workers and preview the plan](ssh-training.md).

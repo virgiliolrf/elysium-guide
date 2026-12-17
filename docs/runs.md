@@ -31,6 +31,37 @@ If the last saved step was 180, resume with this command.
 python examples/train.py --resume checkpoints/checkpoint-180.pt --steps 1000 --report desk
 ```
 
-Use the actual checkpoint file. Resume creates a new report. The checkpoint stays on the training machine. Back it up before deleting a machine. Only load files you trust.
+Use the actual checkpoint file. Resume creates a new report. With `--report`, the byte predictor also saves a verified local copy. The terminal prints the path. Use that path with `--resume` to load the copy. In **Checkpoints**, check the copy status and SHA-256 manifest. A completed run can still have an incomplete copy.
+
+Set `ELYSIUM_RECOVERY_DIR` to a private directory to change the default location under `~/Elysium`. Set `ELYSIUM_AUTO_COPY=0` to skip the automatic copy. Keep the same destination on retries.
+
+For an interrupted copy, set `RUN` to the run ID and repeat the copy command.
+
+```bash
+elysium recover "$RUN" checkpoints/checkpoint-180.pt
+```
+
+The client checks the source and resumes from the saved bytes. Check free disk space before copying. To set a size limit in GiB, pass `--limit-gib`. By default, `elysium recover` has no size cap. For sharded weights, give the index file and keep all shards beside it.
+
+A local copy can disappear with the machine. Verify a copy on separate storage before deleting the machine. Only load files you trust.
 
 Stopping a run leaves the machine running. If you rented the machine, release it and its disks with your provider. Check the provider inventory and final bill.
+
+## Back up one file to an S3-compatible store
+
+Use only a trusted endpoint. Transfers and storage can cost money. Configure credentials in your local AWS profile. Keep them out of the commands.
+
+The client includes the AWS SDK. Set `STORE`, `BUCKET`, and `REGION` for your store. Use an HTTPS URL for `STORE`. For a test server on loopback, you can use HTTP.
+
+```bash
+elysium s3 put checkpoints/checkpoint-8.pt --endpoint "$STORE" --region "$REGION" --bucket "$BUCKET" --prefix private
+```
+
+Save the printed digest as `SHA`. Choose a new destination file.
+
+```bash
+elysium s3 get restored.pt --sha256 "$SHA" --endpoint "$STORE" --region "$REGION" --bucket "$BUCKET" --prefix private
+python examples/train.py --resume restored.pt --steps 16
+```
+
+If a transfer stops, repeat the same command. Keep the original until the download passes its hash check and you can resume training.

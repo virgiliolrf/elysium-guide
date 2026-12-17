@@ -111,6 +111,11 @@ def main():
                         "step": step, "lora": adapt}, path)
             print("Saved", path.name)
 
+    if run and step > start and os.getenv("ELYSIUM_AUTO_COPY", "1") == "1":
+        from elysium_client.recovery import recover
+
+        print("Verified local copy", recover(run.id, path))
+
 
 if __name__ == "__main__":
     main()
